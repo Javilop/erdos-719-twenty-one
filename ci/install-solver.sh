@@ -8,7 +8,7 @@ curl --fail --location --silent --show-error --retry 5 --retry-all-errors --max-
   -o "$archive" "https://github.com/leanprover/lean4/releases/download/v$version/$archive"
 echo "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235  $archive" | sha256sum --check
 mkdir toolchain
-tar --zstd -xf "$archive" --strip-components=1 -C toolchain "lean-$version-linux/bin/cadical"
+tar --zstd -xf "$archive" --strip-components=1 -C toolchain
 rm "$archive"
 "$RUNNER_TEMP/toolchain/bin/cadical" --version
 echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
