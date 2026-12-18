@@ -1,6 +1,6 @@
 # Ten triples after deletion and twenty-one four-sets
 
-[Paper](paper.pdf) · [LaTeX](paper.tex) · [Reproduction code](ci) · [Finite checks](src) · [Public workflow](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/verify.yml)
+[Paper](paper.pdf) · [LaTeX](paper.tex) · [Reproduction code](ci) · [Finite checks](src) · [Lean statements](formal/Bridge.lean) · [Public workflow](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/verify.yml)
 
 For a family of $k$-sets, a packing has no repeated $(k-1)$-set. Write $\nu$ for the maximum packing size and $\tau$ for the smallest number of $(k-1)$-sets covering every member by inclusion.
 
@@ -29,6 +29,31 @@ Set `GENG` or `CADICAL` to the corresponding executable path if needed. The defa
 5. The [workflow](.github/workflows/verify.yml) repeats the catalogue check, partitions the regenerated row list by index modulo eight, records the formulas' hashes and proof lengths, and verifies combined coverage. The [controls](ci/negative.py) include altered proofs, repeated catalogue classes and a truncated input.
 
 The mathematical proof is in the article. Its finite components use C++ and Python with SAT certificates. See the [dependency notes](THIRD-PARTY-NOTICES.md) for the earlier theorems used here.
+
+## Formal scope
+
+The [public calculation](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333) regenerated 2,950,247 classes. Its eight ledgers match the local formula hashes at all 12,088 SAT indices. The formalization treats the finite computations as **explicit hypotheses**. It does not import the solver or its verdict into Lean.
+
+- [Theorem 1](formal/TenRemoval.lean) reduces deletion on an arbitrary ground set to the earlier `NineCheck` and the new `TenDeletionCheck` on 21 points. [Descent](formal/Descent.lean) and [alternating paths](formal/DescentTrails.lean) give the support bound without assuming that deleting one triple makes the family coverable.
+- [Theorem 2](formal/TwentyOne.lean) uses [seven hypotheses](formal/Short21.lean). Four come from [the earlier reduction](formal/Twenty.lean). The new three are `TenDeletionCheck`, the order-eight and order-nine graph bounds `GraphEightNine`, and the cut bounds `ShadowTwelve`. Sections 2–9 of the paper explain how the finite results are obtained. The [missing-pair argument](formal/MissingPairs.lean), [link counts](formal/Floors21.lean), [cost bound](formal/Budget21.lean) and design averaging are in Lean.
+- [Bridge](formal/Bridge.lean) gives the conclusions `ten_removed`, `cover_twenty_one`, `with_local_twenty_one` and `with_twenty_one`. The latter two have additional hypotheses compared with the full statement of #719. [The comparison script](ci/upstream.py) checks the five hypergraph definitions and the scope of the restricted conclusions against the pinned upstream source.
+
+One useful check at order thirteen is that each link contributes at least 95 to the sum of its size and its covering number. The sum over all points would then be at least 1,235, while two independent upper bounds give at most 924 + 310 = 1,234.
+
+With Lean and Mathlib v4.33.1 the formal checks can be run separately from the numerical ones. From the repository root, in a fresh checkout with `lake` available, run
+
+```sh
+python3 -B ci/fetch.py
+cd formal
+lake exe cache get $(cat MathlibModules.txt)
+lake build --wfail
+lake env lean -DwarningAsError=true Audit.lean > ../axioms.txt
+python3 -B ../ci/upstream.py --upstream --axioms ../axioms.txt
+python3 -B ../ci/negative-lean.py
+lake env leanchecker --fresh -v Audit
+```
+
+The [negative controls](ci/negative-lean.py) first compile unchanged copies, then require a proof error at each of 38 edits. They test sensitivity to changes in the statements. Rejection of an edited proof says nothing on its own about the truth of the altered statement.
 
 ## Attribution and licensing
 
