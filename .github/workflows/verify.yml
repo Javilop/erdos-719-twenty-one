@@ -1,0 +1,91 @@
+name: Ten-row certificates and twenty-one four-sets
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CXX: g++
+  CXXFLAGS: -O3 -march=native
+  JOBS: '4'
+jobs:
+  catalogue:
+    name: Generate the catalogue and check labelled masses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          echo "$GITHUB_SHA"
+          sha256sum --check SHA256SUMS
+          python3 -B ci/triples.py --step catalog --work work --out out | tee catalogue.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regenerated-catalogue
+          path: work/level10.txt
+          if-no-files-found: error
+          retention-days: 7
+  graph:
+    name: Check link graphs, cuts and negative controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nauty
+          python3 -B ci/graphs.py | tee links.log
+          python3 -B ci/negative.py | tee tests.log
+          { echo '~~~text'; cat links.log tests.log; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  rows:
+    name: Ten rows, shard ${{ matrix.part }} of 0–7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    needs: catalogue
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: regenerated-catalogue
+          path: work
+      - name: Install CaDiCaL from a pinned toolchain
+        run: bash ci/install-solver.sh
+      - name: Search and replay every residual proof
+        run: |
+          set -euo pipefail
+          python3 -B ci/triples.py --step shard --work work --out results --parts 8 --part ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ten-ledger-${{ matrix.part }}
+          path: results/
+          if-no-files-found: error
+  coverage:
+    name: Complete catalogue coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [rows,graph]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: ten-ledger-*
+          merge-multiple: true
+          path: results
+      - name: Verify the eight index classes
+        run: |
+          set -euo pipefail
+          python3 -B ci/triples.py --step merge --work work --out results --parts 8 | tee replay.txt
+          { echo '~~~text'; echo "$GITHUB_SHA"; cat replay.txt; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
