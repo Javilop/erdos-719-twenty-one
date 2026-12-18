@@ -30,6 +30,25 @@ Set `GENG` or `CADICAL` to the corresponding executable path if needed. The defa
 
 The mathematical proof is in the article. Its finite components use C++ and Python with SAT certificates. See the [dependency notes](THIRD-PARTY-NOTICES.md) for the earlier theorems used here.
 
+### Independent replay of the 12,088 SAT proofs
+
+[Dual-check workflow](.github/workflows/lrat.yml) · [Code](ci/double.py) · [Original formula ledgers](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333)
+
+The separate replay regenerates the catalogue and its labelled masses. It rebuilds the 12,088 residual formulas from the pinned catalogue and the hint indices. For each formula, CaDiCaL emits an ASCII LRAT proof. Both the local RUP verifier and [Yong Kiam Tan's cake_lpr](https://github.com/tanyongkiam/cake_lpr/tree/2f20b1486c7c22d9e78417c6e956004b3f0bf1f2) must accept the same file. The driver requires the explicit `s VERIFIED UNSAT` verdict and tests rejection on damaged derivations and a satisfiable control. It then discards the proof and records the index, profile, variable and clause counts, SHA-256 of the DIMACS file, number of derived clauses and SHA-256 of the proof.
+
+The twelve disjoint index classes are combined by numeric index. The first five fields must agree with the original eight ledgers through the SHA-256 of their sorted lines. The proof sequence may vary. To compute that reference digest from the original `sat-*.txt` files in a directory with no other matches, run `LC_ALL=C sort -n -k1,1 sat-*.txt | cut -d' ' -f1-5 | sha256sum`.
+
+On Linux x86-64 or macOS with Apple silicon, using Python 3, a C/C++20 toolchain and CaDiCaL 2.1.2 on the path, run the following commands for a single shard.
+
+```bash
+bash ci/install-cake.sh cake
+python3 -B ci/triples.py --step catalog --work work --out out
+JOBS=2 python3 -B ci/double.py --work work --out results
+python3 -B ci/double.py --merge --out results
+```
+
+This checks the refutations of the stated CNFs. The reduction from the combinatorial problem to the formulas, the preprocessor and the Lean hypotheses have the scope described in this repository. The separate replay uses the original index set. The main workflow recomputes which rows need SAT.
+
 ## Formal scope
 
 The [public calculation](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333) regenerated 2,950,247 classes. Its eight ledgers match the local formula hashes at all 12,088 SAT indices. The formalization treats the finite computations as **explicit hypotheses**. It does not import the solver or its verdict into Lean.
