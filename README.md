@@ -16,6 +16,8 @@ The old bridge takes the entire ten-row exclusion as one hypothesis. The new pro
 
 These are **conditional reductions**. The graph enumerations, the exclusion of surviving instances by the original programs and the translations to and from the solver remain external. The new workflow reruns the graph checks, both Lean audits, the controls and fresh kernel replays. The [full computation](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333) and the [separate LRAT replay](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50283238017) have separate records. The sources of the paper, the original bridge, all enumerators and all solver inputs are unchanged.
 
+A [separate verification guide](VERIFICATION-GUIDE-u3qaa6.md) compares the explicit inputs with the paper and the programs. It records a local Lean rebuild, an independent regeneration of the catalogue, an independent search with a separate checker for `FinalSearch`, and direct checks of `CutGraphCheck` and `ShadowTwelve`.
+
 ## Reproduction
 
 Use a 64-bit Linux or macOS system with Python 3.10+, a C++20 compiler supporting unsigned 128-bit integers, nauty's `geng` and CaDiCaL 2.1.2 with ASCII LRAT output. The Python scripts use the standard library. The solver bundled with Lean 4.33.1 is suitable.
