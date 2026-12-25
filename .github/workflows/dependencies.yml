@@ -1,0 +1,106 @@
+name: Explicit hypotheses for ten and twenty-one
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'formal/**'
+      - 'ci/**'
+      - 'src/**'
+      - '.github/workflows/dependencies.yml'
+permissions:
+  contents: read
+env:
+  CXX: g++
+  CXXFLAGS: -O3 -march=native
+  JOBS: '4'
+jobs:
+  graph:
+    name: Check link graphs, cuts and negative controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nauty
+          python3 -B ci/graphs.py | tee links.log
+          python3 -B ci/negative.py | tee tests.log
+          { echo '~~~text'; cat links.log tests.log; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  formal:
+    name: Lean reduction through twenty-one and kernel replay
+    timeout-minutes: 85
+    runs-on: ubuntu-24.04
+    env:
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+      LEAN_NUM_THREADS: '3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check revision, hashes and upstream statement
+        run: |
+          set -euo pipefail
+          mkdir results
+          git rev-parse HEAD | tee results/revision.txt
+          sha256sum --check SHA256SUMS | tee results/hashes.txt
+          python3 -B ci/upstream.py --upstream | tee results/statement.txt
+      - name: Install Lean 4.33.1
+        run: bash ci/install-lean.sh
+      - name: Pinned dependencies and Mathlib imports
+        run: |
+          set -euo pipefail
+          python3 -B ci/fetch.py
+          cd formal
+          lean --version
+          mapfile -t libs < MathlibModules.txt
+          lake exe cache get "${libs[@]}" || lake exe cache get "${libs[@]}"
+      - name: Build every project module and inspect axioms
+        working-directory: formal
+        run: |
+          set -euo pipefail
+          lake build --wfail | tee ../results/build.txt
+          lake env lean -DwarningAsError=true Audit.lean | tee ../results/axioms.txt
+          python3 -B ../ci/upstream.py --axioms ../results/axioms.txt
+      - name: Thirty-eight edits that must fail in Lean
+        run: |
+          set -euo pipefail
+          python3 -B ci/negative-lean.py | tee results/negative-lean.txt
+      - name: Replay the Lean reductions in a fresh kernel
+        working-directory: formal
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v Audit 2>&1 | tee ../results/lean-replay.txt
+          echo "Exit status 0" >> ../results/lean-replay.txt
+      - name: Recover the old hypothesis from the five displayed inputs
+        working-directory: formal
+        run: |
+          set -euo pipefail
+          lake env lean -j1 -DwarningAsError=true TenAudit.lean | tee ../results/ten-axioms.txt
+          lake env python3 -B ../ci/ten_controls.py . ../results/ten-axioms.txt | tee ../results/ten-controls.txt
+          lake env leanchecker --fresh -v TenAudit 2>&1 | tee ../results/ten-replay.txt
+          echo "Exit status 0" >> ../results/ten-replay.txt
+      - name: Summarise the formal scope
+        run: |
+          set -euo pipefail
+          {
+            echo '## Lean proofs and scope'
+            echo
+            echo "Commit $GITHUB_SHA"
+            echo "Run $GITHUB_RUN_ID"
+            echo
+            echo 'The new proof derives TenDeletionCheck from five displayed inputs. In total the proof of Theorem 2 takes eight. The graph and catalogue computations remain external. This job does not rerun the ten-row catalogue.'
+            echo '~~~text'
+            cat results/ten-controls.txt results/ten-replay.txt results/ten-axioms.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Lean logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lean-proofs
+          path: results/
+          retention-days: 30

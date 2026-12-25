@@ -8,6 +8,14 @@ For a family of $k$-sets, a packing has no repeated $(k-1)$-set. Write $\nu$ for
 - **Four-sets and higher ranks.** For $k\ge4$ and $\nu\le21$, the full family satisfies $\tau\le(k-1)\nu$ on any number of points. This extends the [bound twenty](https://github.com/Javilop/erdos-719-fourteen-vertices/blob/b7072efdcd9248149d115a23e9cab6c6e18857bc/paper.pdf).
 - **Erdős and Sauer.** Section 10 gives a sufficient condition for [Erdős Problem 719](https://www.erdosproblems.com/719). It applies component by component after grouping simplices by their ordered prefixes. This is a partial result on the general problem.
 
+## Update of 25 December 2026
+
+[Explicit hypotheses](formal/TEN-DEPENDENCIES.md) · [Lean statements](formal/TenAudit.lean) · [Proof](formal/TenDependencies.lean) · [Public workflow](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/dependencies.yml)
+
+The old bridge takes the entire ten-row exclusion as one hypothesis. The new proof derives it from five inputs, including the additional graph table at deletion threshold one. In particular `K1Table` is separate from the earlier deletion bounds. The proof passes from a putative counterexample to a labelled instance satisfying the graph, support, energy and exchange tests. It uses a single ranking in the final exclusion. Theorem 2 requires eight inputs in total in this expanded version.
+
+These are **conditional reductions**. The graph enumerations, the exclusion of surviving instances by the original programs and the translations to and from the solver remain external. The new workflow reruns the graph checks, both Lean audits, the controls and fresh kernel replays. The [full computation](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333) and the [separate LRAT replay](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50283238017) have separate records. The sources of the paper, the original bridge, all enumerators and all solver inputs are unchanged.
+
 ## Reproduction
 
 Use a 64-bit Linux or macOS system with Python 3.10+, a C++20 compiler supporting unsigned 128-bit integers, nauty's `geng` and CaDiCaL 2.1.2 with ASCII LRAT output. The Python scripts use the standard library. The solver bundled with Lean 4.33.1 is suitable.
@@ -54,7 +62,7 @@ This checks the refutations of the stated CNFs. The reduction from the combinato
 The [public calculation](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333) regenerated 2,950,247 classes. Its eight ledgers match the local formula hashes at all 12,088 SAT indices. The formalization treats the finite computations as **explicit hypotheses**. It does not import the solver or its verdict into Lean.
 
 - [Theorem 1](formal/TenRemoval.lean) reduces deletion on an arbitrary ground set to the earlier `NineCheck` and the new `TenDeletionCheck` on 21 points. [Descent](formal/Descent.lean) and [alternating paths](formal/DescentTrails.lean) give the support bound without assuming that deleting one triple makes the family coverable.
-- [Theorem 2](formal/TwentyOne.lean) uses [seven hypotheses](formal/Short21.lean). Four come from [the earlier reduction](formal/Twenty.lean). The new three are `TenDeletionCheck`, the order-eight and order-nine graph bounds `GraphEightNine`, and the cut bounds `ShadowTwelve`. Sections 2–9 of the paper explain how the finite results are obtained. The [missing-pair argument](formal/MissingPairs.lean), [link counts](formal/Floors21.lean), [cost bound](formal/Budget21.lean) and design averaging are in Lean.
+- The original [Theorem 2](formal/TwentyOne.lean) interface uses [seven hypotheses](formal/Short21.lean). Four come from [the earlier reduction](formal/Twenty.lean). The new three are `TenDeletionCheck`, the order-eight and order-nine graph bounds `GraphEightNine`, and the cut bounds `ShadowTwelve`. Sections 2–9 of the paper explain how the finite results are obtained. The [missing-pair argument](formal/MissingPairs.lean), [link counts](formal/Floors21.lean), [cost bound](formal/Budget21.lean) and design averaging are in Lean.
 - [Bridge](formal/Bridge.lean) gives the conclusions `ten_removed`, `cover_twenty_one`, `with_local_twenty_one` and `with_twenty_one`. The latter two have additional hypotheses compared with the full statement of #719. [The comparison script](ci/upstream.py) checks the five hypergraph definitions and the scope of the restricted conclusions against the pinned upstream source.
 
 One useful check at order thirteen is that each link contributes at least 95 to the sum of its size and its covering number. The sum over all points would then be at least 1,235, while two independent upper bounds give at most 924 + 310 = 1,234.
