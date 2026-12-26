@@ -30,6 +30,22 @@ python3 -B ci/negative.py
 
 Set `GENG` or `CADICAL` to the corresponding executable path if needed. The default is four workers. Set `JOBS=1` for a lower-memory sequential run. Temporary files include a regenerated catalogue and one proof per active SAT worker. Use a disk with several GB free. The local eight-worker check used less than 1 GiB of sampled process memory on Apple silicon.
 
+### Reproducing one ten-row search shard
+
+The Lean reduction uses **Lean 4.33.1** and Mathlib `0df444a360eaa60ab8c11dca51a86af692955474` ([toolchain](formal/lean-toolchain), [manifest](formal/lake-manifest.json)). The ten-row exclusion is an external computation. A Lean build alone leaves it as an input.
+
+For the original [eight-way search](.github/workflows/verify.yml) on Ubuntu 24.04, put CaDiCaL 2.1.2 on `PATH` or set `CADICAL` to its executable. From a fresh checkout, use the same compiler, flags and four workers as the workflow.
+
+```bash
+export CXX=g++ CXXFLAGS='-O3 -march=native' JOBS=4
+python3 -B ci/triples.py --step catalog --work work --out results
+python3 -B ci/triples.py --step shard --work work --out results --parts 8 --part 0
+```
+
+Part 0 takes the 368,781 zero-based indices divisible by eight. Its search counts are 46 balanced cuts, 364,303 first-round exclusions, 2,948 second-round exclusions and 1,484 residual formulas. Check for `Success 0 out of 8` after verification of the proofs. The reference SHA-256 of `work/pre.txt` is `60eb3ed6ee3e20e65b5a05f1a8bc61d4e477722702e06631fab5ce93b9c971de` ([original ledger](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/50224725333)). A single shard covers only its own indices. To check all eight, repeat the second command with parts 1 through 7 in sequence, keeping the same results directory. Then run `python3 -B ci/triples.py --step merge --work work --out results --parts 8`. Concurrent shards need separate work directories.
+
+A reviewer reported a crash with plain `-O3` and an 8 MiB stack. The [search](src/search.cpp) starts worker threads even with `JOBS=1`. The [table of marks](src/conditions.hpp) contains 2²¹ unsigned integers per worker, 8 MiB when each uses four bytes. The table now uses dynamically allocated storage. The worker still owns a separate zero-initialized array with the same indices and the same clearing rule on counter wraparound. This change removes the large static thread-local array. The workflow does not raise the stack limit. We have not established the cause of the original crash. A crash or interrupted run gives no certificate.
+
 ## What is checked
 
 1. [Graph links](src/graphs.cpp) and [shadow cuts](src/cuts.cpp) use unlabelled graph lists from `geng`. A [second routine](src/certificate.hpp) validates the two matchings and their covers against each original graph when the proof calls for a reduction.

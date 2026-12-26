@@ -100,10 +100,11 @@ struct Bits {
 // Count components of order one or two of the surviving graph
 // by adding each possible component to exactly the deletion sets that isolate it.
 static bool small_components(const B *G, B Y, int q) {
-    static thread_local unsigned stamp[1u << MAX_POINTS]{};
+    // Keep one zero-initialized table per worker, with its 2^21 entries on the heap.
+    static thread_local vector<unsigned> stamp(1u << MAX_POINTS, 0u);
     static thread_local unsigned mark = 0;
     if ((mark += 32) == 0) {
-        fill(stamp, stamp + (1u << MAX_POINTS), 0u);
+        fill(stamp.begin(), stamp.end(), 0u);
         mark = 32;
     }
     const int half = q / 2;
