@@ -1,0 +1,44 @@
+name: Second catalogue and certificate replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'alternative/**'
+      - '.github/workflows/alternative.yml'
+      - 'hints.txt'
+      - 'mass.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate inputs and check both cut statements
+        run: |
+          set -euo pipefail
+          mkdir results
+          git rev-parse HEAD | tee results/revision.txt
+          sha256sum --check SHA256SUMS > results/checksums.txt
+          python3 -IBS alternative/cuts.py | tee results/cuts.txt
+          diff -u alternative/cuts-expected.txt results/cuts.txt
+      - name: Rebuild the catalogue, translate the indices and check the trees
+        run: |
+          set -euo pipefail
+          cc --version
+          python3 --version
+          python3 -uIBS alternative/run.py --jobs 4 --save | tee results/replay.txt
+          (cd evidence && sha256sum --check SHA256SUMS)
+          mv evidence results/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ten-row-crosscheck
+          path: results
+          retention-days: 10
+          if-no-files-found: error

@@ -1,5 +1,7 @@
 # Ten triples after deletion: the explicit inputs, an independent final search, a local Lean rebuild
 
+**Update of 28 December 2026.** This historical report describes the 25 December runs. The [public second calculation](alternative/README.md) now includes the generator, eliminator and verifier described below, with the single Section 5 order on every support and a new exact catalogue comparison. It uses a bit-set version of the cut test. The default objective is coverage outside the SAT list. The older overlap counts below come from different passes. The later public review updates are on [EPAD](https://erdosproblemaday.com/submission/u3qaa6).
+
 Repository `Javilop/erdos-719-twenty-one`. Submitted commit `bd8b520` (no Lean). Reviewed: run 50232467440 at `dcefb83` (18 Dec), and the LRAT replay, run 50283238017 at `d1c9aca` (19 Dec update). Current head `c797db9ae6e6733d9141ebeda23ec9d514b05a1b` (25 Dec, run 51747318122 of `dependencies.yml`, green). EPAD row [u3qaa6](https://erdosproblemaday.com/submission/u3qaa6). The page was fetched on 25 Dec at 14:54 UTC; it shows no update after 19 Dec.
 
 What changed since the review:

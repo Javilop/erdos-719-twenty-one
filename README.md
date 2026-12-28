@@ -1,5 +1,7 @@
 # Ten triples after deletion and twenty-one four-sets
 
+**28 December 2026.** A [second catalogue and certificate checker](alternative/README.md) now addresses the part of the ten-row search that did not emit LRAT proofs. It regenerates the entire original catalogue and checks trees for every index outside the SAT list. It also checks the two cut bounds. [Reproduction and downloadable certificates](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/alternative.yml). The Lean assumptions and the main verification paths are unchanged.
+
 [Paper](paper.pdf) · [LaTeX](paper.tex) · [Reproduction code](ci) · [Finite checks](src) · [Lean statements](formal/Bridge.lean) · [Public workflow](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/verify.yml)
 
 For a family of $k$-sets, a packing has no repeated $(k-1)$-set. Write $\nu$ for the maximum packing size and $\tau$ for the smallest number of $(k-1)$-sets covering every member by inclusion.
