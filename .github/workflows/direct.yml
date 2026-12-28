@@ -1,0 +1,86 @@
+name: Direct ten-row formulas and dual LRAT verification
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'direct/**'
+      - '.github/workflows/direct.yml'
+permissions:
+  contents: read
+env:
+  JOBS: '4'
+  CXX: g++
+  CXXFLAGS: -O3
+jobs:
+  inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reproduce the catalogue digest checked by the second generator
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          sha256sum --check SHA256SUMS > checksums.txt
+          python3 -B ci/triples.py --step catalog --work work --out out
+          python3 -IBS direct/verify.py --extract work/level10.txt --out rows.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: direct-input
+          path: rows.txt
+          retention-days: 10
+          if-no-files-found: error
+  verify:
+    needs: inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: direct-input
+          path: input
+      - name: Install pinned solver and proof checker
+        run: |
+          set -euo pipefail
+          bash ci/install-solver.sh
+          bash ci/install-cake.sh cake
+      - name: Require two positive checks on each trace
+        run: |
+          set -euo pipefail
+          python3 -uIBS direct/verify.py --rows input/rows.txt --out results --jobs 4 --parts 4 --part ${{ matrix.part }} --cake cake/cake_lpr --dual
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: direct-proof-${{ matrix.part }}
+          path: results/
+          retention-days: 10
+          if-no-files-found: error
+  coverage:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: direct-proof-*
+          merge-multiple: true
+          path: results
+      - name: Match case identities and all direct formula digests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          sha256sum --check SHA256SUMS > checksums.txt
+          python3 -IBS direct/verify.py --merge --out results --parts 4 --dual | tee report.txt
+          cat report.txt >> "$GITHUB_STEP_SUMMARY"

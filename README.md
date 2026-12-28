@@ -1,5 +1,7 @@
 # Ten triples after deletion and twenty-one four-sets
 
+**28 December 2026.** A [direct translation](direct/README.md) now checks the 12,088 cases assigned to SAT using the ten input triples, exchange conditions and local counts. Together with the [independent tree run](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/52305611729) it gives an alternative check of the full search without the original preprocessing. The [dual replay](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/direct.yml) requires both proof checkers. This adds external evidence for the same conditional Lean result.
+
 **28 December 2026.** A [second catalogue and certificate checker](alternative/README.md) now addresses the part of the ten-row search that did not emit LRAT proofs. It regenerates the entire original catalogue and checks trees for every index outside the SAT list. It also checks the two cut bounds. [Reproduction and downloadable certificates](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/alternative.yml). The Lean assumptions and the main verification paths are unchanged.
 
 [Paper](paper.pdf) · [LaTeX](paper.tex) · [Reproduction code](ci) · [Finite checks](src) · [Lean statements](formal/Bridge.lean) · [Public workflow](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/verify.yml)
