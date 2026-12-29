@@ -1,6 +1,15 @@
 # Ten triples after deletion and twenty-one four-sets
 
-**28 December 2026.** A [direct translation](direct/README.md) now checks the 12,088 cases assigned to SAT using the ten input triples, exchange conditions and local counts. Together with the [independent tree run](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/52305611729) it gives an alternative check of the full search without the original preprocessing. The [dual replay](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/direct.yml) requires both proof checkers. This adds external evidence for the same conditional Lean result.
+**Reproduction note, 29 December 2026. Use CaDiCaL 2.1.2** with [the direct replay](direct/README.md#replay). The [public build](.github/workflows/direct.yml) uses the [pinned solver](ci/install-solver.sh). EPAD reports that on case 23128, CaDiCaL 3.0.1 produced a trace containing an already satisfied hint. The strict positive-hint reader in [rup.cpp](src/rup.cpp) rejects that step even though cake_lpr accepts the trace. The checker has been kept unchanged. With version 2.1.2 both checkers accepted the same trace in a fresh local replay of 23128 (4,901 variables, 39,661 clauses and 122,093 proof steps). After preparing the input and cake_lpr as in the direct replay, this case can be checked alone.
+
+```bash
+cadical --version
+CADICAL="$(command -v cadical)" python3 -IBS direct/verify.py --rows rows.txt --case 23128 --cake cake/cake_lpr --out sample23128
+```
+
+The two search implementations use the **same canonical tie order**. See [the comparison code](alternative/theircode.h) and [the original catalogue](src/catalog.cpp). The computational checks leave the five hypotheses of the [Lean deletion theorem](formal/TenDependencies.lean#L1033-L1044) explicit.
+
+**28 December 2026.** A [direct translation](direct/README.md) now checks the 12,088 cases assigned to SAT using the ten input triples, exchange conditions and local counts. Together with the [separate tree replay](https://github.com/Javilop/erdos-719-twenty-one/actions/runs/52305611729) it gives an alternative check of the full search without the original preprocessing. The [dual replay](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/direct.yml) requires both proof checkers. This adds external evidence for the same conditional Lean result.
 
 **28 December 2026.** A [second catalogue and certificate checker](alternative/README.md) now addresses the part of the ten-row search that did not emit LRAT proofs. It regenerates the entire original catalogue and checks trees for every index outside the SAT list. It also checks the two cut bounds. [Reproduction and downloadable certificates](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/alternative.yml). The Lean assumptions and the main verification paths are unchanged.
 
