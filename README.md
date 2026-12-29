@@ -1,5 +1,7 @@
 # Ten triples after deletion and twenty-one four-sets
 
+**29 December 2026.** A [shorter route through 21](prices/README.md) removes two of the eight Lean hypotheses for Theorem 2. The [six-input proof](prices/PriceAudit.lean) preserves all three conclusions of the earlier route. Two of the six inputs now have [written proofs by grouping missing pairs](prices/MATCHING-CUTS.md), with an optional [public check](https://github.com/Javilop/erdos-719-twenty-one/actions/workflows/prices.yml). Theorem 1 still has five inputs.
+
 **Reproduction note, 29 December 2026. Use CaDiCaL 2.1.2** with [the direct replay](direct/README.md#replay). The [public build](.github/workflows/direct.yml) uses the [pinned solver](ci/install-solver.sh). EPAD reports that on case 23128, CaDiCaL 3.0.1 produced a trace containing an already satisfied hint. The strict positive-hint reader in [rup.cpp](src/rup.cpp) rejects that step even though cake_lpr accepts the trace. The checker has been kept unchanged. With version 2.1.2 both checkers accepted the same trace in a fresh local replay of 23128 (4,901 variables, 39,661 clauses and 122,093 proof steps). After preparing the input and cake_lpr as in the direct replay, this case can be checked alone.
 
 ```bash

@@ -1,0 +1,81 @@
+name: Six inputs for twenty-one
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'prices/**'
+      - '.github/workflows/prices.yml'
+permissions:
+  contents: read
+
+jobs:
+  grouping:
+    name: Check the cut constructions on 2872621 graphs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sha256sum --check --quiet SHA256SUMS
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nauty
+          g++ -O3 -std=c++20 -Wall -Wextra -pedantic prices/cuts.cpp -o "$RUNNER_TEMP/cuts"
+          for m in 11 13 16; do
+            nauty-geng -q -D6 12 "$m:$m" | "$RUNNER_TEMP/cuts" "$m"
+          done
+  prices:
+    name: Lean conclusions, changed statements and fresh kernel replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+      LEAN_NUM_THREADS: '3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Hashes and upstream statements
+        run: |
+          set -euo pipefail
+          mkdir results
+          git rev-parse HEAD | tee results/revision.txt
+          sha256sum --check --quiet SHA256SUMS
+          python3 -B ci/upstream.py --upstream | tee results/statement.txt
+      - name: Install pinned Lean
+        run: bash ci/install-lean.sh
+      - name: Build the unchanged dependencies
+        run: |
+          set -euo pipefail
+          python3 -B ci/fetch.py
+          cd formal
+          lean --version
+          mapfile -t libs < MathlibModules.txt
+          lake exe cache get "${libs[@]}" || lake exe cache get "${libs[@]}"
+          lake build --wfail TenDependencies
+      - name: Six inputs, three conclusions, 28 negative controls
+        working-directory: formal
+        run: |
+          set -euo pipefail
+          cp ../prices/{SharedPrices,PriceAudit}.lean .
+          lake env lean -j1 -s65536 -DwarningAsError=true -o .lake/build/lib/lean/SharedPrices.olean SharedPrices.lean
+          lake env lean -j1 -s65536 -DwarningAsError=true -o .lake/build/lib/lean/PriceAudit.olean PriceAudit.lean | tee ../results/axioms.txt
+          lake env python3 -B ../prices/price_controls.py . ../results/axioms.txt | tee ../results/controls.txt
+          lake env leanchecker --fresh -v PriceAudit 2>&1 | tee ../results/replay.txt
+          echo "Exit status 0" >> ../results/replay.txt
+          {
+            echo '## Conditional reduction for packing number at most 21'
+            echo 'The proof takes NineCheck, DeletionCheck, CutGraphCheck, K1Table, FinalSearch and ShadowTwelve. The two shadow bounds have written proofs. This run does not certify the other hypotheses.'
+            echo '~~~text'
+            cat ../results/revision.txt ../results/axioms.txt ../results/controls.txt ../results/replay.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: six-input-replay
+          path: results/
+          retention-days: 30
