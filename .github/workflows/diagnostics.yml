@@ -1,0 +1,29 @@
+name: Check two exchange examples and the NineCheck source list
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check file digests and the local NineCheck sources
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          (cd formal && sha256sum --check ../diagnostics/nine.sha256)
+      - name: Count the exchange clauses independently of the direct generator
+        run: python3 -IBS diagnostics/exchanges.py
+      - name: Reproduce the two published direct formula digests
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -O2 -Ialternative direct/direct.cpp -o direct-test
+          echo '7 25 42 76 400 672 832 1216 1312 1552' | ./direct-test 3 > 23128.cnf
+          echo '7 25 42 76 400 672 832 1216 1312 1537' | ./direct-test 4 > 35593.cnf
+          echo 'f4f56300376fd65b797b15645d93241d1340758133d6a46e3d0feef480414dc0  23128.cnf' | sha256sum --check
+          echo '36a9ff0c46867942e799cdd436d32b2f62d11e86559971705c1eb0e4f857c9bb  35593.cnf' | sha256sum --check
