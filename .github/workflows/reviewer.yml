@@ -1,0 +1,108 @@
+name: Independent FinalSearch integration tests (719)
+'on':
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Pilot first, then the remaining classes requested by the reviewers
+        type: choice
+        required: true
+        default: pilot
+        options: [pilot, remaining]
+permissions:
+  contents: read
+concurrency:
+  group: independent-finalsearch-719
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.list.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: list
+        name: Validate selection against the verifier's order counts
+        env:
+          MODE: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          python3 -IBS reviewer/replay.py plan
+          case "$MODE" in
+            pilot) echo 'groups=["pilot"]' >> "$GITHUB_OUTPUT" ;;
+            remaining) echo 'groups=["b00","b01","b02","b03","b04","b05","b06","b07","b08","b09","b10","b11","b12","b13","b14"]' >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+
+  check:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 325
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install distribution nauty and pinned solver wheels
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nauty python3-venv
+          dpkg-query -W nauty
+          dpkg-query -W -f='${Version}' nauty | grep -E '^2\.8\.8([+-]|$)'
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/epvenv"
+          "$RUNNER_TEMP/epvenv/bin/python" -I -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r reviewer/requirements.txt
+          echo "$RUNNER_TEMP/epvenv/bin" >> "$GITHUB_PATH"
+      - name: Check frozen program and catalogue, replay unchanged driver, validate raw logs
+        env:
+          GROUP: ${{ matrix.group }}
+          LC_ALL: C
+          PYTHONHASHSEED: "0"
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          python3 -IBS -u reviewer/replay.py group --group "$GROUP"
+      - name: Retain the reviewer's exact logs, including unexpected verdicts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: epad-${{ matrix.group }}
+          path: |
+            output/*.head
+            output/*.log
+          if-no-files-found: error
+          retention-days: 60
+          compression-level: 9
+
+  coverage:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: output
+          pattern: epad-*
+          merge-multiple: true
+      - name: Recompute every digest and verify the exact partition
+        env:
+          MODE: ${{ inputs.target }}
+        run: python3 -IBS -u reviewer/replay.py collect --mode "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-${{ inputs.target }}
+          path: manifest-*.json
+          retention-days: 60
+          if-no-files-found: error
